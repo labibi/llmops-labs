@@ -10,3 +10,4 @@ __pycache__/
 results.json
 attention.png
 *.gguf
+.ruff_cache/
