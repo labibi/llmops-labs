@@ -1,0 +1,194 @@
+# Stack de référence des labs : App → LiteLLM → (Ollama | API externes)
+#   + Qdrant (profil rag) + Langfuse, Prometheus, Grafana (profil observability)
+#
+# Démarrage minimal (CPU, gratuit) :  docker compose up -d
+# Avec Qdrant :                        docker compose --profile rag up -d
+# Tout :                               docker compose --profile rag --profile observability up -d
+#
+# Versions vérifiées le 2026-11-27 (voir README.md).
+
+name: llmops
+
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://postgres:postgres@langfuse-postgres:5432/postgres
+  NEXTAUTH_URL: http://localhost:3001
+  SALT: ${LANGFUSE_SALT:-change-me-salt}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: myredissecret
+
+services:
+  # ── Inférence locale ──────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:0.40.18
+    restart: unless-stopped
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Télécharge les modèles une fois, puis s'arrête.
+  ollama-pull:
+    image: ollama/ollama:0.40.18
+    depends_on:
+      ollama: { condition: service_healthy }
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODELS_TO_PULL: ${OLLAMA_MODELS:-qwen2.5:1.5b nomic-embed-text}
+    entrypoint: ["sh", "-c", "for m in $$OLLAMA_MODELS_TO_PULL; do echo \"→ ollama pull $$m\"; ollama pull $$m || exit 1; done"]
+    restart: "no"
+
+  # ── Passerelle LLM ────────────────────────────────────────────────
+  litellm:
+    image: litellm/litellm:v1.111.0
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: ["./litellm/config.yaml:/app/config.yaml:ro"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-litellm-change-me}
+      OLLAMA_API_BASE: http://ollama:11434
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Pas d'appel réseau pour télécharger la table des prix : on utilise celle embarquée.
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    depends_on:
+      ollama: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # ── Base vectorielle (profil rag) ─────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    profiles: ["rag"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:6333:6333", "127.0.0.1:6334:6334"]
+    volumes: ["qdrant:/qdrant/storage"]
+
+  # ── Observabilité (profil observability) ──────────────────────────
+  langfuse-web:
+    image: langfuse/langfuse:4.88.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: &langfuse-deps
+      langfuse-postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-change-me-nextauth}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://minio:9000
+      # Initialisation automatique : organisation, projet et clés connus d'avance.
+      LANGFUSE_INIT_ORG_ID: llmops
+      LANGFUSE_INIT_ORG_NAME: LLMOps Académie
+      LANGFUSE_INIT_PROJECT_ID: labs
+      LANGFUSE_INIT_PROJECT_NAME: labs
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-local}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-local}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-admin@example.com}
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-change-me-please}
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:4.88.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    depends_on: *langfuse-deps
+    environment: *langfuse-env
+
+  langfuse-postgres:
+    image: postgres:17
+    profiles: ["observability"]
+    restart: unless-stopped
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: postgres, TZ: UTC, PGTZ: UTC }
+    volumes: ["langfuse_postgres:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 3s, timeout: 3s, retries: 10 }
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    profiles: ["observability"]
+    restart: unless-stopped
+    user: "101:101"
+    environment: { CLICKHOUSE_DB: default, CLICKHOUSE_USER: clickhouse, CLICKHOUSE_PASSWORD: clickhouse }
+    volumes: ["clickhouse_data:/var/lib/clickhouse", "clickhouse_logs:/var/log/clickhouse-server"]
+    healthcheck: { test: "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1", interval: 5s, timeout: 5s, retries: 10 }
+
+  minio:
+    image: cgr.dev/chainguard/minio
+    profiles: ["observability"]
+    restart: unless-stopped
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment: { MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: miniosecret }
+    ports: ["127.0.0.1:9090:9000"]
+    volumes: ["minio_data:/data"]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], interval: 2s, timeout: 5s, retries: 10 }
+
+  redis:
+    image: redis:7
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: --requirepass myredissecret --maxmemory-policy noeviction
+    healthcheck: { test: ["CMD", "redis-cli", "-a", "myredissecret", "ping"], interval: 3s, timeout: 10s, retries: 10 }
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:9091:9090"]
+    volumes: ["./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "prometheus_data:/prometheus"]
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    profiles: ["observability"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:3002:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  ollama:
+  qdrant:
+  langfuse_postgres:
+  clickhouse_data:
+  clickhouse_logs:
+  minio_data:
+  prometheus_data:
+  grafana_data:

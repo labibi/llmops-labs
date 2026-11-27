@@ -1,0 +1,9 @@
+# Prometheus de la stack (v3.16.0). Les cibles sont complétées dans les labs 09 et 11.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  # Métriques exposées par vos applications instrumentées (lab 09) : décommentez.
+  # - job_name: rag-app
+  #   static_configs: [{ targets: ["host.docker.internal:8000"] }]

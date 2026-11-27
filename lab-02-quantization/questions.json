@@ -1,0 +1,22 @@
+[
+  {"q": "Quelle est la capitale de l'Italie ? Réponds en un mot.", "a": ["rome"]},
+  {"q": "Quelle est la capitale du Japon ? Réponds en un mot.", "a": ["tokyo"]},
+  {"q": "Quelle est la capitale du Canada ? Réponds en un mot.", "a": ["ottawa"]},
+  {"q": "Quelle est la capitale de l'Australie ? Réponds en un mot.", "a": ["canberra"]},
+  {"q": "Combien font 7 × 8 ? Réponds uniquement par le nombre.", "a": ["56"]},
+  {"q": "Combien font 15 + 27 ? Réponds uniquement par le nombre.", "a": ["42"]},
+  {"q": "Combien font 144 / 12 ? Réponds uniquement par le nombre.", "a": ["12"]},
+  {"q": "Combien y a-t-il de jours dans une semaine ? Réponds par un nombre.", "a": ["7", "sept"]},
+  {"q": "Quel est le symbole chimique de l'oxygène ? Réponds en un mot.", "a": ["o"]},
+  {"q": "Quel est le symbole chimique du fer ? Réponds en un mot.", "a": ["fe"]},
+  {"q": "Quelle planète est la plus proche du Soleil ? Réponds en un mot.", "a": ["mercure"]},
+  {"q": "Quelle est la plus grande planète du système solaire ? Réponds en un mot.", "a": ["jupiter"]},
+  {"q": "Dans quel langage écrit-on `print(\"bonjour\")` pour afficher un texte ? Réponds en un mot.", "a": ["python"]},
+  {"q": "Quel format de données utilise des accolades et des paires clé/valeur, très utilisé par les API web ? Réponds en un mot.", "a": ["json"]},
+  {"q": "Traduis en anglais le mot « chien ». Réponds en un mot.", "a": ["dog"]},
+  {"q": "Traduis en anglais le mot « maison ». Réponds en un mot.", "a": ["house", "home"]},
+  {"q": "Quel est le contraire de « chaud » ? Réponds en un mot.", "a": ["froid"]},
+  {"q": "Combien de côtés a un triangle ? Réponds par un nombre.", "a": ["3", "trois"]},
+  {"q": "Quel est l'état de l'eau à -10 °C sous pression normale ? Réponds en un mot.", "a": ["solide", "glace"]},
+  {"q": "Complète : un, deux, trois, … Réponds en un mot.", "a": ["quatre", "4"]}
+]

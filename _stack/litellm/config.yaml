@@ -1,0 +1,46 @@
+# Configuration LiteLLM de la stack de référence (LiteLLM v1.111.0, vérifiée le 2026-11-27).
+# Chaque entrée associe un ALIAS stable (utilisé par vos applications) à un modèle réel.
+# Changer de fournisseur = changer une ligne ici, sans toucher au code des applications.
+
+model_list:
+  # ── Modèles locaux (Ollama, CPU) ─────────────────────────────────
+  - model_name: local/qwen2.5-1.5b
+    litellm_params:
+      model: ollama_chat/qwen2.5:1.5b
+      api_base: os.environ/OLLAMA_API_BASE
+  - model_name: local/qwen2.5-0.5b
+    litellm_params:
+      model: ollama_chat/qwen2.5:0.5b
+      api_base: os.environ/OLLAMA_API_BASE
+  - model_name: local/llama3.2-3b
+    litellm_params:
+      model: ollama_chat/llama3.2:3b
+      api_base: os.environ/OLLAMA_API_BASE
+  # Embeddings locaux (768 dimensions)
+  - model_name: local/nomic-embed-text
+    litellm_params:
+      model: ollama/nomic-embed-text
+      api_base: os.environ/OLLAMA_API_BASE
+    model_info:
+      mode: embedding
+
+  # ── API externes avec offre gratuite (à vérifier : offres datées 2026-11-27) ──
+  # Les identifiants de modèles changent souvent : consultez la console du fournisseur.
+  - model_name: groq/gpt-oss-20b
+    litellm_params:
+      model: groq/openai/gpt-oss-20b
+      api_key: os.environ/GROQ_API_KEY
+  - model_name: gemini/flash-lite
+    litellm_params:
+      model: gemini/gemini-flash-lite-latest
+      api_key: os.environ/GEMINI_API_KEY
+
+litellm_settings:
+  # Ignore silencieusement les paramètres non supportés par un fournisseur (ex. seed)
+  drop_params: true
+  request_timeout: 120
+  num_retries: 1
+
+general_settings:
+  # Clé maîtresse : à changer (.env). Les applications utilisent cette clé ou une clé virtuelle (module 10).
+  master_key: os.environ/LITELLM_MASTER_KEY

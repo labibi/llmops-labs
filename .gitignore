@@ -1,0 +1,12 @@
+# Secrets : ne jamais commiter
+.env
+!.env.example
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+# Résultats produits par les labs
+results.json
+attention.png
+*.gguf

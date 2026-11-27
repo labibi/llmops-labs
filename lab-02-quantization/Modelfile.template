@@ -1,0 +1,10 @@
+# Import d'un GGUF téléchargé depuis Hugging Face (repli si le tag Ollama n'existe pas).
+# Remplacez le chemin, puis : ollama create qwen2.5:0.5b-instruct-q8_0 -f Modelfile
+FROM ./qwen2.5-0.5b-instruct-q8_0.gguf
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+PARAMETER stop <|im_end|>

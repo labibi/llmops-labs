@@ -1,0 +1,6 @@
+# Lab 01 : versions vérifiées le 2026-11-27 (Python 3.12)
+# PyTorch CPU (plus léger) : pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+transformers==5.24.1
+numpy>=2.0
+matplotlib>=3.9

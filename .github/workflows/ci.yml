@@ -1,0 +1,35 @@
+name: CI des labs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  labs:
+    name: Lint, Compose, tests hors ligne
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer uv
+        run: pip install uv
+      - name: Lint Python (ruff)
+        run: uvx ruff check .
+      - name: Validation des fichiers Compose
+        run: |
+          cp _stack/.env.example _stack/.env
+          docker network create llmops_default || true
+          find . -name docker-compose.yml -print0 | while IFS= read -r -d '' f; do
+            echo "→ $f"; docker compose -f "$f" config -q
+          done
+      - name: Tests hors ligne de chaque lab
+        run: |
+          for d in lab-*/; do
+            if [ -f "$d/tests/test_offline.py" ]; then
+              echo "→ $d"; (cd "$d" && uv run --no-project --with pytest pytest -q tests/test_offline.py)
+            fi
+          done

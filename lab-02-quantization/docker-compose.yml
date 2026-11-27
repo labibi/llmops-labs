@@ -1,0 +1,21 @@
+# Lab 02 : le benchmark tourne dans un conteneur relié à la stack (démarrez d'abord _stack).
+#   docker compose run --rm lab            → solution
+#   docker compose run --rm lab starter    → votre code
+services:
+  lab:
+    image: python:3.12-slim
+    working_dir: /lab
+    volumes: [".:/lab"]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    networks: [llmops]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        pip install -q -r requirements.txt &&
+        if [ "$$0" = "starter" ]; then python starter/bench.py; else python solution/bench.py; fi &&
+        python check.py
+networks:
+  llmops:
+    name: llmops_default
+    external: true

@@ -1,0 +1,2 @@
+# Lab 02 : versions vérifiées le 2026-11-27 (Python 3.12)
+openai==3.60.0

@@ -1,0 +1,21 @@
+# Lab 00 : la stack se trouve dans _stack. Ce fichier lance le script du lab dans un conteneur
+# relié au réseau de la stack (démarrez-la d'abord : cd ../_stack && docker compose up -d).
+#   docker compose run --rm lab            → solution puis check.py
+#   docker compose run --rm lab starter    → votre code puis check.py
+services:
+  lab:
+    image: python:3.12-slim
+    working_dir: /labs/lab-00-mise-en-place
+    volumes: ["..:/labs"]
+    environment:
+      LLM_BASE_URL: http://litellm:4000/v1
+    networks: [llmops]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        pip install -q -r requirements.txt &&
+        if [ "$$0" = "starter" ]; then python starter/hello_llm.py; else python solution/hello_llm.py; fi
+networks:
+  llmops:
+    name: llmops_default
+    external: true
